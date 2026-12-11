@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+    branches: [master, "release/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORKSPACE: MBProgressHUD.xcworkspace
+
+jobs:
+  test:
+    name: Unit tests (iOS Simulator)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show toolchain
+        run: xcodebuild -version
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available --json \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "Using simulator $udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -workspace "$WORKSPACE" \
+            -scheme HudTests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -enableCodeCoverage YES \
+            CODE_SIGNING_ALLOWED=NO
+
+  demo:
+    name: Demo (${{ matrix.name }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iOS
+            scheme: HudDemo
+            destination: generic/platform=iOS Simulator
+          - name: Mac Catalyst
+            scheme: HudDemo
+            destination: generic/platform=macOS,variant=Mac Catalyst
+          - name: tvOS
+            scheme: HudDemoTV
+            destination: generic/platform=tvOS Simulator
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace "$WORKSPACE" \
+            -scheme "${{ matrix.scheme }}" \
+            -destination "${{ matrix.destination }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  framework:
+    name: Framework / Carthage (${{ matrix.name }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iOS
+            scheme: MBProgressHUD Framework
+            destination: generic/platform=iOS Simulator
+          - name: tvOS
+            scheme: MBProgressHUD Framework tvOS
+            destination: generic/platform=tvOS Simulator
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project MBProgressHUD.xcodeproj \
+            -scheme "${{ matrix.scheme }}" \
+            -destination "${{ matrix.destination }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  spm:
+    name: Swift Package (${{ matrix.name }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iOS
+            destination: generic/platform=iOS Simulator
+          - name: tvOS
+            destination: generic/platform=tvOS Simulator
+          - name: Mac Catalyst
+            destination: generic/platform=macOS,variant=Mac Catalyst
+    steps:
+      - uses: actions/checkout@v5
+      # Hide the Xcode workspace/project so xcodebuild resolves the package manifest.
+      - name: Isolate Package.swift
+        run: rm -rf MBProgressHUD.xcworkspace MBProgressHUD.xcodeproj
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -scheme MBProgressHUD \
+            -destination "${{ matrix.destination }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  podspec:
+    name: CocoaPods lint
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # Trunk is read-only since 2026-12, but the podspec is still used via :git / :path.
+      - name: pod lib lint
+        run: pod lib lint MBProgressHUD.podspec --allow-warnings --platforms=ios,tvos
