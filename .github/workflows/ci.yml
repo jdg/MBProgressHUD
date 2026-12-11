@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master, "release/**"]
+    tags: ["*"]
   pull_request:
   workflow_dispatch:
 
@@ -131,3 +132,7 @@ jobs:
       # Trunk is read-only since 2026-12, but the podspec is still used via :git / :path.
       - name: pod lib lint
         run: pod lib lint MBProgressHUD.podspec --allow-warnings --platforms=ios,tvos
+      # On a tag push, also lint the podspec against the published tag (what `pod trunk push` checks).
+      - name: pod spec lint
+        if: startsWith(github.ref, 'refs/tags/')
+        run: pod spec lint MBProgressHUD.podspec --allow-warnings --platforms=ios,tvos
