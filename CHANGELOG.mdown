@@ -1,3 +1,28 @@
+**Version 1.2.1** @ 11.12.26
+
+- Adds an Apple privacy manifest (`PrivacyInfo.xcprivacy`) for CocoaPods, Swift Package Manager and the framework targets. MBProgressHUD collects no data and uses no required-reason APIs. Fixes ITMS-91061 App Store rejections.
+- Raises the minimum deployment target to iOS 9.0.
+- Requires Swift tools 5.9 (Xcode 15+) when using Swift Package Manager.
+- Documentation updates, including notes on CocoaPods trunk becoming read-only.
+
+**Version 1.2.0** @ 13.01.20
+
+- iOS 13 Dark Mode support
+- Mac Catalyst support
+- Swift Package Manager support
+- tvOS build fixes
+- Xcode 11 warning fixes
+
+**Version 1.1.0** @ 12.11.17
+
+- tvOS framework
+- Blur style configuration
+- Readme improvements
+- Simplified drawing code
+- Xcode 9 and iOS 11 updates
+- HUD show/hide race fixes
+- Bug-fixes
+
 **Version 1.0.0** @ 14.07.16
 
 - Requires ARC and iOS 6+.

@@ -1,7 +1,7 @@
 # MBProgressHUD
 
 [![CI](https://github.com/jdg/MBProgressHUD/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/jdg/MBProgressHUD/actions/workflows/ci.yml)
- [![SwiftPM compatible](https://img.shields.io/badge/SwiftPM-compatible-brightgreen.svg)](https://github.com/apple/swift-package-manager) [![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=flat)](https://github.com/Carthage/Carthage#adding-frameworks-to-an-application) [![Accio supported](https://img.shields.io/badge/Accio-supported-0A7CF5.svg?style=flat)](https://github.com/JamitLabs/Accio) [![CocoaPods compatible](https://img.shields.io/cocoapods/v/MBProgressHUD.svg?style=flat)](https://cocoapods.org/pods/MBProgressHUD) [![License: MIT](https://img.shields.io/cocoapods/l/MBProgressHUD.svg?style=flat)](http://opensource.org/licenses/MIT)
+ [![SwiftPM compatible](https://img.shields.io/badge/SwiftPM-compatible-brightgreen.svg)](https://github.com/apple/swift-package-manager) [![Carthage compatible](https://img.shields.io/badge/Carthage-compatible-4BC51D.svg?style=flat)](https://github.com/Carthage/Carthage#adding-frameworks-to-an-application) [![CocoaPods compatible](https://img.shields.io/cocoapods/v/MBProgressHUD.svg?style=flat)](https://cocoapods.org/pods/MBProgressHUD) [![License: MIT](https://img.shields.io/cocoapods/l/MBProgressHUD.svg?style=flat)](http://opensource.org/licenses/MIT)
 
 `MBProgressHUD` is an iOS drop-in class that displays a translucent HUD with an indicator and/or labels while work is being done in a background thread. The HUD is meant as a replacement for the undocumented, private `UIKit` `UIProgressHUD` with some additional features.
 
@@ -15,7 +15,7 @@
 
 ## Requirements
 
-`MBProgressHUD` works on iOS 9.0+. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
+`MBProgressHUD` works on iOS 9.0+ and tvOS 9.0+. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
 
 * Foundation.framework
 * UIKit.framework
@@ -25,31 +25,36 @@ You will need the latest developer tools in order to build `MBProgressHUD`. Old 
 
 ## Adding MBProgressHUD to your project
 
+### Swift Package Manager
+
+Swift Package Manager is the recommended way to add MBProgressHUD to your project.
+
+1. In Xcode, select File > Add Package Dependencies… and enter `https://github.com/jdg/MBProgressHUD.git`, or add the following to your `Package.swift`:
+	```swift
+	.package(url: "https://github.com/jdg/MBProgressHUD.git", .upToNextMajor(from: "1.2.1")),
+	```
+2. Add `MBProgressHUD` to your app target's dependencies, for example:
+	```swift
+	.target(name: "App", dependencies: ["MBProgressHUD"]),
+	```
+3. Include MBProgressHUD wherever you need it with `#import <MBProgressHUD/MBProgressHUD.h>` (Objective-C) or `import MBProgressHUD` (Swift).
+
 ### CocoaPods
 
-[CocoaPods](http://cocoapods.org) is the recommended way to add MBProgressHUD to your project.
+> **Note:** [CocoaPods trunk became read-only in December 2026](https://blog.cocoapods.org/CocoaPods-Specs-Repo/). Versions already published to trunk keep installing, but new versions can no longer be published there. To get MBProgressHUD 1.2.1 or later through CocoaPods, point the pod at a release tag. Consider moving to Swift Package Manager.
 
-1. Add a pod entry for MBProgressHUD to your Podfile `pod 'MBProgressHUD', '~> 1.2.0'`
+1. Add a pod entry for MBProgressHUD to your Podfile:
+	```ruby
+	pod 'MBProgressHUD', :git => 'https://github.com/jdg/MBProgressHUD.git', :tag => '1.2.1'
+	```
 2. Install the pod(s) by running `pod install`.
 3. Include MBProgressHUD wherever you need it with `#import "MBProgressHUD.h"`.
 
 ### Carthage
 
-1. Add MBProgressHUD to your Cartfile. e.g., `github "jdg/MBProgressHUD" ~> 1.2.0`
+1. Add MBProgressHUD to your Cartfile. e.g., `github "jdg/MBProgressHUD" ~> 1.2.1`
 2. Run `carthage update`
 3. Follow the rest of the [standard Carthage installation instructions](https://github.com/Carthage/Carthage#adding-frameworks-to-an-application) to add MBProgressHUD to your project.
-
-### SwiftPM / Accio
-
-1. Add the following to your `Package.swift`:
-	```swift
-	.package(url: "https://github.com/jdg/MBProgressHUD.git", .upToNextMajor(from: "1.2.0")),
-	```
-2. Next, add `MBProgressHUD` to your App targets dependencies like so:
-	```swift
-	.target(name: "App", dependencies: ["MBProgressHUD"]),
-	```
-3. Then open your project in Xcode 11+ (SwiftPM) or run `accio update` (Accio).
 
 ### Source files
 
