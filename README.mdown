@@ -41,13 +41,13 @@ Swift Package Manager is the recommended way to add MBProgressHUD to your projec
 
 ### CocoaPods
 
-> **Note:** [CocoaPods trunk became read-only in December 2026](https://blog.cocoapods.org/CocoaPods-Specs-Repo/). Versions already published to trunk keep installing, but new versions can no longer be published there. To get MBProgressHUD 1.2.1 or later through CocoaPods, point the pod at a release tag. Consider moving to Swift Package Manager.
+> **Note:** [CocoaPods trunk became read-only in December 2026](https://blog.cocoapods.org/CocoaPods-Specs-Repo/). MBProgressHUD 1.2.1 is on trunk, but it is the last version that will be. Later versions will only be available as release tags, so consider moving to Swift Package Manager.
 
 1. Add a pod entry for MBProgressHUD to your Podfile:
 	```ruby
-	pod 'MBProgressHUD', :git => 'https://github.com/jdg/MBProgressHUD.git', :tag => '1.2.1'
+	pod 'MBProgressHUD', '~> 1.2.1'
 	```
-2. Install the pod(s) by running `pod install`.
+2. Install the pod(s) by running `pod install`, or `pod update MBProgressHUD` if you already use an older version.
 3. Include MBProgressHUD wherever you need it with `#import "MBProgressHUD.h"`.
 
 ### Carthage
