@@ -10,6 +10,10 @@
 
 @interface MBHudDemoAppDelegate : NSObject <UIApplicationDelegate>
 
+@end
+
+@interface MBHudDemoSceneDelegate : UIResponder <UIWindowSceneDelegate>
+
 @property (strong, nonatomic) UIWindow *window;
 
 @end
