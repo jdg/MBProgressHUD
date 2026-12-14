@@ -21,6 +21,7 @@ env:
 # So each Xcode version runs all checks in one job, as separate steps. A failing step doesn't stop the
 # ones after it (`if: success() || failure()`), and the job fails if any step failed.
 # Jobs that never get a machine are re-run by ci-rerun.yml.
+# Xcode 26 runs on the Intel image, whose machines come from a separate, less busy pool.
 jobs:
   build:
     name: ${{ matrix.xcode.name }}
@@ -30,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         xcode:
-          - { name: Xcode 26, runner: macos-26 }
+          - { name: Xcode 26, runner: macos-26-intel }
     steps:
       - uses: actions/checkout@v5
 
