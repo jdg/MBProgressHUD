@@ -1,0 +1,32 @@
+name: CI re-run
+
+# GitHub's macOS runners are often short on capacity. A job that never gets a machine is cancelled
+# after about 15 minutes without running any steps, and the CI run fails. This re-runs those jobs,
+# up to two more attempts. It doesn't check out or run any code from the CI run.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          unacquired=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')
+          echo "Jobs that never got a runner: $unacquired"
+          if [ "$unacquired" -gt 0 ]; then
+            gh run rerun "$RUN_ID" --failed --repo "$REPO"
+          fi

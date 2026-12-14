@@ -17,23 +17,35 @@ concurrency:
 env:
   WORKSPACE: MBProgressHUD.xcworkspace
 
+# GitHub's macOS runners are often short on capacity, and every job has to get its own machine.
+# So each Xcode version runs all checks in one job, as separate steps. A failing step doesn't stop the
+# ones after it (`if: success() || failure()`), and the job fails if any step failed.
+# Jobs that never get a machine are re-run by ci-rerun.yml.
 jobs:
-  test:
-    name: Unit tests (iOS Simulator)
-    runs-on: macos-26
-    timeout-minutes: 30
+  build:
+    name: ${{ matrix.xcode.name }}
+    runs-on: ${{ matrix.xcode.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        xcode:
+          - { name: Xcode 26, runner: macos-26 }
     steps:
       - uses: actions/checkout@v5
+
       - name: Show toolchain
         run: xcodebuild -version
+
       - name: Pick a simulator
         id: sim
         run: |
           udid=$(xcrun simctl list devices available --json \
-            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+            | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "Using simulator $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      - name: Test
+
+      - name: Unit tests (iOS Simulator)
         run: |
           set -o pipefail
           xcodebuild test \
@@ -43,96 +55,54 @@ jobs:
             -enableCodeCoverage YES \
             CODE_SIGNING_ALLOWED=NO
 
-  demo:
-    name: Demo (${{ matrix.name }})
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS
-            scheme: HudDemo
-            destination: generic/platform=iOS Simulator
-          - name: Mac Catalyst
-            scheme: HudDemo
-            destination: generic/platform=macOS,variant=Mac Catalyst
-          - name: tvOS
-            scheme: HudDemoTV
-            destination: generic/platform=tvOS Simulator
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -workspace "$WORKSPACE" \
-            -scheme "${{ matrix.scheme }}" \
-            -destination "${{ matrix.destination }}" \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Demo (iOS)
+        if: success() || failure()
+        run: xcodebuild build -workspace "$WORKSPACE" -scheme HudDemo -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
 
-  framework:
-    name: Framework / Carthage (${{ matrix.name }})
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS
-            scheme: MBProgressHUD Framework
-            destination: generic/platform=iOS Simulator
-          - name: tvOS
-            scheme: MBProgressHUD Framework tvOS
-            destination: generic/platform=tvOS Simulator
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project MBProgressHUD.xcodeproj \
-            -scheme "${{ matrix.scheme }}" \
-            -destination "${{ matrix.destination }}" \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Demo (Mac Catalyst)
+        if: success() || failure()
+        run: xcodebuild build -workspace "$WORKSPACE" -scheme HudDemo -destination "generic/platform=macOS,variant=Mac Catalyst" CODE_SIGNING_ALLOWED=NO
 
-  spm:
-    name: Swift Package (${{ matrix.name }})
-    runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS
-            destination: generic/platform=iOS Simulator
-          - name: tvOS
-            destination: generic/platform=tvOS Simulator
-          - name: Mac Catalyst
-            destination: generic/platform=macOS,variant=Mac Catalyst
-    steps:
-      - uses: actions/checkout@v5
-      # Hide the Xcode workspace/project so xcodebuild resolves the package manifest.
-      - name: Isolate Package.swift
-        run: rm -rf MBProgressHUD.xcworkspace MBProgressHUD.xcodeproj
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -scheme MBProgressHUD \
-            -destination "${{ matrix.destination }}" \
-            CODE_SIGNING_ALLOWED=NO
+      - name: Demo (tvOS)
+        if: success() || failure()
+        run: xcodebuild build -workspace "$WORKSPACE" -scheme HudDemoTV -destination "generic/platform=tvOS Simulator" CODE_SIGNING_ALLOWED=NO
 
-  podspec:
-    name: CocoaPods lint
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
+      - name: Framework / Carthage (iOS)
+        if: success() || failure()
+        run: xcodebuild build -project MBProgressHUD.xcodeproj -scheme "MBProgressHUD Framework" -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
+
+      - name: Framework / Carthage (tvOS)
+        if: success() || failure()
+        run: xcodebuild build -project MBProgressHUD.xcodeproj -scheme "MBProgressHUD Framework tvOS" -destination "generic/platform=tvOS Simulator" CODE_SIGNING_ALLOWED=NO
+
       # Trunk is read-only since 2026-12, but the podspec is still used via :git / :path.
-      - name: pod lib lint
+      - name: CocoaPods lint
+        if: success() || failure()
         run: pod lib lint MBProgressHUD.podspec --allow-warnings --platforms=ios,tvos
-      # On a tag push, also lint the podspec against the published tag (what `pod trunk push` checks).
-      - name: pod spec lint
-        if: startsWith(github.ref, 'refs/tags/')
+
+      # On a tag push, also lint the podspec against the published tag.
+      - name: CocoaPods spec lint (tags)
+        if: (success() || failure()) && startsWith(github.ref, 'refs/tags/')
         run: pod spec lint MBProgressHUD.podspec --allow-warnings --platforms=ios,tvos
+
+      # Copy just the package files, so xcodebuild resolves Package.swift instead of the workspace.
+      - name: Prepare Swift Package
+        if: success() || failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          cp -R Package.swift MBProgressHUD.h MBProgressHUD.m PrivacyInfo.xcprivacy include "$RUNNER_TEMP/package/"
+
+      - name: Swift Package (iOS)
+        if: success() || failure()
+        working-directory: ${{ runner.temp }}/package
+        run: xcodebuild build -scheme MBProgressHUD -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
+
+      - name: Swift Package (tvOS)
+        if: success() || failure()
+        working-directory: ${{ runner.temp }}/package
+        run: xcodebuild build -scheme MBProgressHUD -destination "generic/platform=tvOS Simulator" CODE_SIGNING_ALLOWED=NO
+
+      - name: Swift Package (Mac Catalyst)
+        if: success() || failure()
+        working-directory: ${{ runner.temp }}/package
+        run: xcodebuild build -scheme MBProgressHUD -destination "generic/platform=macOS,variant=Mac Catalyst" CODE_SIGNING_ALLOWED=NO
