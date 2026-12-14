@@ -15,7 +15,7 @@
 
 ## Requirements
 
-`MBProgressHUD` works on iOS 9.0+ and tvOS 9.0+. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
+`MBProgressHUD` works on iOS 13.0+ and tvOS 13.0+ when built with Xcode 26, and on iOS 15.0+ and tvOS 15.0+ when built with Xcode 27 or later, which no longer supports older deployment targets. The CocoaPods podspec requires iOS 15.0+ and tvOS 15.0+. For older deployment targets, use version 1.2.1. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
 
 * Foundation.framework
 * UIKit.framework

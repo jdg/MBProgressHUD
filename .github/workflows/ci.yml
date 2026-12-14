@@ -32,6 +32,7 @@ jobs:
       matrix:
         xcode:
           - { name: Xcode 26, runner: macos-26-intel }
+          - { name: Xcode 27, runner: xcode-27 }
     steps:
       - uses: actions/checkout@v5
 

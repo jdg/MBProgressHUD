@@ -3,6 +3,8 @@ import PackageDescription
 
 let package = Package(
     name: "MBProgressHUD",
+    // Xcode 27 and later raise these to 15.0 automatically.
+    platforms: [.iOS(.v13), .tvOS(.v13)],
     products: [
         .library(name: "MBProgressHUD", targets: ["MBProgressHUD"])
     ],
