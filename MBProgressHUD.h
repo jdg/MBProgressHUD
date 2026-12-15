@@ -403,7 +403,8 @@ NS_ASSUME_NONNULL_BEGIN
  * The background color, or the color behind the blur when using MBProgressHUDBackgroundStyleBlur.
  * Use this instead of backgroundColor, which the view manages itself.
  *
- * Defaults to nil. To show a fixed color, set the style to MBProgressHUDBackgroundStyleSolidColor.
+ * Defaults to nil. Once set, it can't be set back to nil. To show a fixed color, set the style to
+ * MBProgressHUDBackgroundStyleSolidColor.
  */
 @property (nonatomic, strong, nullable) UIColor *color;
 

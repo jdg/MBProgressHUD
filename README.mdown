@@ -15,7 +15,7 @@
 
 ## Requirements
 
-`MBProgressHUD` works on iOS 13.0+ and tvOS 13.0+ when built with Xcode 26, and on iOS 15.0+ and tvOS 15.0+ when built with Xcode 27 or later, which no longer supports older deployment targets. The CocoaPods podspec requires iOS 15.0+ and tvOS 15.0+. For older deployment targets, use version 1.2.1. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
+`MBProgressHUD` works on iOS 13.0+ and tvOS 13.0+ when built with Xcode 26, and on iOS 15.0+ and tvOS 15.0+ when built with Xcode 27 or later, which no longer supports older deployment targets. Builds with Xcode versions older than 26 also use iOS 15.0 and tvOS 15.0. The CocoaPods podspec requires iOS 15.0+ and tvOS 15.0+. For older deployment targets, use version 1.2.1. It depends on the following Apple frameworks, which should already be included with most Xcode templates:
 
 * Foundation.framework
 * UIKit.framework
@@ -145,7 +145,7 @@ hud.bezelView.color = [UIColor colorWithWhite:0.f alpha:0.8f];
 hud.contentColor = UIColor.whiteColor;
 ```
 
-To keep the blur but change its look, set `hud.bezelView.blurEffectStyle`, for example to `UIBlurEffectStyleSystemMaterialDark`. The same properties are available on `hud.backgroundView`, which covers the area behind the bezel and is clear by default.
+To keep the blur but change its look, set `hud.bezelView.blurEffectStyle`, for example to `UIBlurEffectStyleSystemMaterialDark` (on tvOS, use one of the styles available there, such as `UIBlurEffectStyleDark`). The same properties are available on `hud.backgroundView`, which covers the area behind the bezel and is clear by default.
 
 **How do I dim the screen behind the HUD?** Give the background view a color:
 
@@ -158,6 +158,7 @@ hud.backgroundView.color = [UIColor colorWithWhite:0.f alpha:0.1f];
 
 ```objective-c
 MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:self.view];
+hud.removeFromSuperViewOnHide = YES;
 hud.animationType = MBProgressHUDAnimationZoom;
 [self.view addSubview:hud];
 [hud showAnimated:YES];
