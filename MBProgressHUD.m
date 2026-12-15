@@ -121,6 +121,10 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 - (void)showAnimated:(BOOL)animated {
     MBMainThreadAssert();
     [self.minShowTimer invalidate];
+    [self.graceTimer invalidate];
+    // Cancel any scheduled hideAnimated:afterDelay: calls. This happens here and not when the
+    // grace timer fires, so that a delayed hide scheduled during the grace time still applies.
+    [self.hideDelayTimer invalidate];
     self.useAnimation = animated;
     self.finished = NO;
     // If the grace time is set, postpone the HUD display
@@ -197,9 +201,6 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     [self.bezelView.layer removeAllAnimations];
     [self.backgroundView.layer removeAllAnimations];
 
-    // Cancel any scheduled hideAnimated:afterDelay: calls
-    [self.hideDelayTimer invalidate];
-
     self.showStarted = [NSDate date];
     self.alpha = 1.f;
 
@@ -210,9 +211,16 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     // creating the effect if it was disabled after initialization.
     [self updateBezelMotionEffects];
 
+    // Lay out right away, outside of any animation the caller might be in (for example
+    // a keyboard animation), so the bezel doesn't fly in from the corner.
+    [UIView performWithoutAnimation:^{
+        [self layoutIfNeeded];
+    }];
+
     if (animated) {
         [self animateIn:YES withType:self.animationType completion:NULL];
     } else {
+        self.bezelView.transform = CGAffineTransformIdentity;
         self.bezelView.alpha = 1.f;
         self.backgroundView.alpha = 1.f;
     }
@@ -233,7 +241,7 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     } else {
         self.showStarted = nil;
         self.bezelView.alpha = 0.f;
-        self.backgroundView.alpha = 1.f;
+        self.backgroundView.alpha = 0.f;
         [self done];
     }
 }
@@ -485,7 +493,10 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     NSDictionary *metrics = @{@"margin": @(margin)};
 
     NSMutableArray *subviews = [NSMutableArray arrayWithObjects:self.topSpacer, self.label, self.detailsLabel, self.button, self.bottomSpacer, nil];
-    if (self.indicator) [subviews insertObject:self.indicator atIndex:1];
+    // The indicator can be a custom view that was since moved to another view (for example
+    // another HUD). Constraining it to the bezel would then crash, so leave it out.
+    UIView *indicator = self.indicator;
+    if (indicator && indicator.superview == bezel) [subviews insertObject:indicator atIndex:1];
 
     // Remove existing constraints
     [self removeConstraints:self.constraints];

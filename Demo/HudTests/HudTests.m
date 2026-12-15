@@ -55,16 +55,7 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     UIView *nilView = nil;
     XCTAssertThrows([[MBProgressHUD alloc] initWithView:nilView]);
     XCTAssertNotNil([[MBProgressHUD alloc] initWithFrame:CGRectZero]);
-    NSKeyedUnarchiver *dummyUnarchiver;
-#if !TARGET_OS_MACCATALYST
-    if (@available(iOS 11.0, *)) {
-#endif
-        dummyUnarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:[NSData data] error:nil];
-#if !TARGET_OS_MACCATALYST
-    } else {
-        dummyUnarchiver = [[NSKeyedUnarchiver alloc] initForReadingWithData:[NSData data]];
-    }
-#endif
+    NSKeyedUnarchiver *dummyUnarchiver = [[NSKeyedUnarchiver alloc] initForReadingFromData:[NSData data] error:nil];
     XCTAssertNotNil([[MBProgressHUD alloc] initWithCoder:dummyUnarchiver]);
 }
 
@@ -276,7 +267,7 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBTestHUDIsHidenAndRemoved(hud, rootView);
 }
 
-#pragma mark - Ruse
+#pragma mark - Reuse
 
 - (void)testNonAnimatedHudReuse {
     UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
@@ -294,6 +285,31 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBTestHUDIsVisible(hud, rootView);
 
     [hud hideAnimated:NO];
+    [hud removeFromSuperview];
+}
+
+- (void)testMixedHudReuseWithZoomInAnimation {
+    // https://github.com/jdg/MBProgressHUD/issues/335
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.animationType = MBProgressHUDAnimationZoomIn;
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+
+    [hud hideAnimated:YES];
+    [hud showAnimated:NO];
+
+    XCTAssertTrue(CGAffineTransformIsIdentity(hud.bezelView.transform), @"The bezel should not be scaled.");
+    MBTestHUDIsVisible(hud, rootView);
+    XCTAssertEqual(hud.backgroundView.alpha, 1.f, @"The background view should be visible.");
+
+    [hud hideAnimated:NO];
+
+    XCTAssertEqual(hud.bezelView.alpha, 0.f, @"The bezel should be hidden.");
+    XCTAssertEqual(hud.backgroundView.alpha, 0.f, @"The background view should be hidden.");
+
     [hud removeFromSuperview];
 }
 
@@ -429,6 +445,31 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBTestHUDIsHidenAndRemoved(hud, rootView);
 }
 
+- (void)testDelayedHideDuringGraceTime {
+    // https://github.com/jdg/MBProgressHUD/issues/605
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    self.hideExpectation = [self expectationWithDescription:@"The hudWasHidden: delegate should have been called."];
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.delegate = self;
+    hud.removeFromSuperViewOnHide = YES;
+    hud.graceTime = 0.2;
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+    [hud hideAnimated:NO afterDelay:0.6];
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        // The grace time has passed, so the HUD shows. The delayed hide is still pending.
+        MBTestHUDIsVisible(hud, rootView);
+    });
+
+    [self waitForExpectationsWithTimeout:5. handler:nil];
+
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
 - (void)testHideBeforeGraceTimeElapsed {
     UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
     UIView *rootView = rootViewController.view;
@@ -493,6 +534,59 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
 
     [hud hideAnimated:NO];
 
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+#pragma mark - Custom view
+
+- (void)testCustomViewMovedToAnotherHUD {
+    // https://github.com/jdg/MBProgressHUD/issues/660
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    UIView *customView = [[UIView alloc] initWithFrame:CGRectMake(0.f, 0.f, 37.f, 37.f)];
+
+    MBProgressHUD *first = [MBProgressHUD showHUDAddedTo:rootView animated:NO];
+    first.mode = MBProgressHUDModeCustomView;
+    first.customView = customView;
+    [first layoutIfNeeded];
+
+    MBProgressHUD *second = [MBProgressHUD showHUDAddedTo:rootView animated:NO];
+    second.mode = MBProgressHUDModeCustomView;
+    second.customView = customView;
+    [second layoutIfNeeded];
+
+    XCTAssertEqualObjects(customView.superview, second.bezelView, @"The custom view should be in the second HUD.");
+
+    // The first HUD no longer holds the custom view. Laying it out again must not crash.
+    [first setNeedsUpdateConstraints];
+    XCTAssertNoThrow([first layoutIfNeeded]);
+
+    [first hideAnimated:NO];
+    [second hideAnimated:NO];
+    MBTestHUDIsHidenAndRemoved(first, rootView);
+    MBTestHUDIsHidenAndRemoved(second, rootView);
+}
+
+#pragma mark - Layout
+
+- (void)testShowInsideAnimationBlockLaysOutImmediately {
+    // https://github.com/jdg/MBProgressHUD/issues/363
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    __block MBProgressHUD *hud;
+    [UIView animateWithDuration:1. animations:^{
+        hud = [MBProgressHUD showHUDAddedTo:rootView animated:YES];
+    }];
+
+    // The bezel should already be centered, without a position animation from the corner.
+    CGPoint center = hud.bezelView.center;
+    XCTAssertEqualWithAccuracy(center.x, CGRectGetMidX(hud.bounds), 1.f);
+    XCTAssertEqualWithAccuracy(center.y, CGRectGetMidY(hud.bounds), 1.f);
+    XCTAssertNil([hud.bezelView.layer animationForKey:@"position"], @"The bezel position should not be animated.");
+
+    [hud hideAnimated:NO];
     MBTestHUDIsHidenAndRemoved(hud, rootView);
 }
 
