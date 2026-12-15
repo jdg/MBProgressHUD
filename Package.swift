@@ -16,7 +16,11 @@ let package = Package(
             exclude: ["Demo"],
             sources: ["MBProgressHUD.h", "MBProgressHUD.m"],
             resources: [.copy("PrivacyInfo.xcprivacy")],
-            publicHeadersPath: "include"
+            publicHeadersPath: "include",
+            cSettings: [
+                // Match the Xcode project: no NSAssert checks in release builds.
+                .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release))
+            ]
         )
     ]
 )
