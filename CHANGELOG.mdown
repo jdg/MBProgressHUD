@@ -1,4 +1,4 @@
-**Version 1.3.0** (unreleased)
+**Version 1.3.0** @ 15.12.26
 
 - Raises the minimum deployment target to iOS 13.0 and tvOS 13.0 with Xcode 26, and to iOS 15.0 and tvOS 15.0 with Xcode 27 and later. The podspec requires iOS 15.0 and tvOS 15.0. Fixes Carthage and CocoaPods builds on Xcode 27.
 - Version 1.3.0 is not published to CocoaPods trunk. CocoaPods users can point a pod at the `1.3.0` tag instead.
