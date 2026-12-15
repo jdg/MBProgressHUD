@@ -365,6 +365,11 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 
 - (void)updateIndicators {
     UIView *indicator = self.indicator;
+    if (indicator && indicator.superview != self.bezelView) {
+        // The indicator is a custom view that was moved to another view, for example another HUD.
+        // It's no longer ours, so don't remove it from there, and add it again if it's still needed.
+        indicator = nil;
+    }
     BOOL isActivityIndicator = [indicator isKindOfClass:[UIActivityIndicatorView class]];
     BOOL isRoundIndicator = [indicator isKindOfClass:[MBRoundProgressView class]];
 
@@ -617,7 +622,8 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 }
 
 - (void)setCustomView:(UIView *)customView {
-    if (customView != _customView) {
+    // Also update when the same view is set again after it was moved to another view.
+    if (customView != _customView || (customView && customView.superview != self.bezelView)) {
         _customView = customView;
         if (self.mode == MBProgressHUDModeCustomView) {
             [self updateIndicators];

@@ -455,12 +455,12 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
     hud.delegate = self;
     hud.removeFromSuperViewOnHide = YES;
-    hud.graceTime = 0.2;
+    hud.graceTime = 0.5;
     [rootView addSubview:hud];
     [hud showAnimated:NO];
-    [hud hideAnimated:NO afterDelay:0.6];
+    [hud hideAnimated:NO afterDelay:2.];
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         // The grace time has passed, so the HUD shows. The delayed hide is still pending.
         MBTestHUDIsVisible(hud, rootView);
     });
@@ -562,6 +562,19 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     [first setNeedsUpdateConstraints];
     XCTAssertNoThrow([first layoutIfNeeded]);
 
+    // Changing the first HUD's mode must not take the custom view away from the second HUD.
+    first.mode = MBProgressHUDModeIndeterminate;
+    XCTAssertEqualObjects(customView.superview, second.bezelView, @"The custom view should stay in the second HUD.");
+    first.mode = MBProgressHUDModeCustomView;
+    XCTAssertEqualObjects(customView.superview, first.bezelView, @"Switching back to custom view mode should take the view back.");
+
+    // Setting the same custom view again after it moved should take it back too.
+    second.customView = customView;
+    XCTAssertEqualObjects(customView.superview, second.bezelView, @"The custom view should be back in the second HUD.");
+    first.customView = customView;
+    XCTAssertEqualObjects(customView.superview, first.bezelView, @"The custom view should be back in the first HUD.");
+    XCTAssertNoThrow([second layoutIfNeeded]);
+
     [first hideAnimated:NO];
     [second hideAnimated:NO];
     MBTestHUDIsHidenAndRemoved(first, rootView);
@@ -575,16 +588,20 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
     UIView *rootView = rootViewController.view;
 
+    // Like a keyboard animation: the HUD is shown inside an animation block that also lays out the view hierarchy.
     __block MBProgressHUD *hud;
     [UIView animateWithDuration:1. animations:^{
         hud = [MBProgressHUD showHUDAddedTo:rootView animated:YES];
+        [rootView layoutIfNeeded];
     }];
 
-    // The bezel should already be centered, without a position animation from the corner.
+    // The bezel should already be centered, and its position and size should not be animated.
     CGPoint center = hud.bezelView.center;
     XCTAssertEqualWithAccuracy(center.x, CGRectGetMidX(hud.bounds), 1.f);
     XCTAssertEqualWithAccuracy(center.y, CGRectGetMidY(hud.bounds), 1.f);
-    XCTAssertNil([hud.bezelView.layer animationForKey:@"position"], @"The bezel position should not be animated.");
+    for (NSString *key in hud.bezelView.layer.animationKeys) {
+        XCTAssertFalse([key hasPrefix:@"position"] || [key hasPrefix:@"bounds"], @"The bezel should not animate %@.", key);
+    }
 
     [hud hideAnimated:NO];
     MBTestHUDIsHidenAndRemoved(hud, rootView);
