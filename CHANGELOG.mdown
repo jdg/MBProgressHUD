@@ -1,6 +1,14 @@
 **Version 1.3.0** (unreleased)
 
 - Raises the minimum deployment target to iOS 13.0 and tvOS 13.0 with Xcode 26, and to iOS 15.0 and tvOS 15.0 with Xcode 27 and later. The podspec requires iOS 15.0 and tvOS 15.0. Fixes Carthage and CocoaPods builds on Xcode 27.
+- Version 1.3.0 is not published to CocoaPods trunk. CocoaPods users can point a pod at the `1.3.0` tag instead.
+- Fixes a crash ("Unable to install constraint on view") when a custom view is moved to another HUD.
+- Fixes `hideAnimated:afterDelay:` being ignored when called during the grace time.
+- Fixes HUD reuse: hiding without animation now hides the background view, and showing without animation resets the zoom scale.
+- Fixes the HUD flying in from the corner when shown during another animation, such as the keyboard appearing.
+- Disables assertions in release builds of the Swift package.
+- Removes code for iOS versions older than 13, including the deprecated status bar orientation handling.
+- Documentation fixes, and a new README section on customizing the appearance.
 
 **Version 1.2.1** @ 11.12.26
 
