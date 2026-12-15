@@ -3,6 +3,8 @@ name: CI re-run
 # GitHub's macOS runners are often short on capacity. A job that never gets a machine is cancelled
 # after about 15 minutes without running any steps, and the CI run fails. This re-runs those jobs,
 # up to two more attempts. It doesn't check out or run any code from the CI run.
+# Runs that a newer push to the same branch replaced are left alone: CI cancels those itself, and
+# re-running one would cancel the newer run in turn.
 on:
   workflow_run:
     workflows: [CI]
@@ -23,7 +25,16 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
         run: |
+          latest=$(gh api -X GET "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs" \
+            -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$latest" != "$RUN_ID" ]; then
+            echo "A newer run ($latest) replaced this one. Not re-running."
+            exit 0
+          fi
           unacquired=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
             --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')
           echo "Jobs that never got a runner: $unacquired"
