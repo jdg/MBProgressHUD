@@ -607,6 +607,126 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBTestHUDIsHidenAndRemoved(hud, rootView);
 }
 
+#pragma mark - Maximum width
+
+- (void)testMaxWidthWrapsDetailsText {
+    // https://github.com/jdg/MBProgressHUD/issues/551
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+    NSString *longText = @"This is a long details text that would make the bezel as wide as the screen if nothing limited its width.";
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.removeFromSuperViewOnHide = YES;
+    hud.mode = MBProgressHUDModeText;
+    hud.label.text = @"Title";
+    hud.detailsLabel.text = longText;
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+    [hud layoutIfNeeded];
+    CGFloat unlimitedWidth = CGRectGetWidth(hud.bezelView.frame);
+    XCTAssertGreaterThan(unlimitedWidth, 200.f, @"Without a maximum, the bezel should be wider than the limit used below.");
+
+    hud.maxWidth = 200.f;
+    [hud setNeedsLayout];
+    [hud layoutIfNeeded];
+    XCTAssertLessThanOrEqual(CGRectGetWidth(hud.bezelView.frame), 200.f + 0.5f);
+    CGFloat lineHeight = hud.detailsLabel.font.lineHeight;
+    XCTAssertGreaterThan(CGRectGetHeight(hud.detailsLabel.frame), lineHeight * 1.5f, @"The details text should wrap to more lines.");
+
+    [hud hideAnimated:NO];
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+- (void)testMaxWidthWinsOverMinSize {
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.removeFromSuperViewOnHide = YES;
+    hud.minSize = CGSizeMake(300.f, 100.f);
+    hud.maxWidth = 150.f;
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+    [hud layoutIfNeeded];
+
+    XCTAssertEqualWithAccuracy(CGRectGetWidth(hud.bezelView.frame), 150.f, 0.5f);
+    XCTAssertGreaterThanOrEqual(CGRectGetHeight(hud.bezelView.frame), 100.f - 0.5f);
+
+    [hud hideAnimated:NO];
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+#pragma mark - Round progress drawing
+
+- (void)testPieModeDrawsBackgroundTint {
+    // https://github.com/jdg/MBProgressHUD/issues/546
+    MBRoundProgressView *pie = [[MBRoundProgressView alloc] initWithFrame:CGRectMake(0.f, 0.f, 37.f, 37.f)];
+    pie.progressTintColor = UIColor.greenColor;
+    pie.backgroundTintColor = UIColor.redColor;
+    pie.progress = 0.f;
+
+    UIColor *center = [self colorAtPoint:CGPointMake(18.f, 18.f) inView:pie];
+    CGFloat red = 0.f, green = 0.f, blue = 0.f, alpha = 0.f;
+    [center getRed:&red green:&green blue:&blue alpha:&alpha];
+    XCTAssertGreaterThan(alpha, 0.9f, @"The inside of the pie should be filled.");
+    XCTAssertGreaterThan(red, 0.9f);
+    XCTAssertLessThan(green, 0.1f);
+
+    // The annular style keeps an unfilled center.
+    MBRoundProgressView *ring = [[MBRoundProgressView alloc] initWithFrame:CGRectMake(0.f, 0.f, 37.f, 37.f)];
+    ring.annular = YES;
+    ring.backgroundTintColor = UIColor.redColor;
+    center = [self colorAtPoint:CGPointMake(18.f, 18.f) inView:ring];
+    [center getRed:&red green:&green blue:&blue alpha:&alpha];
+    XCTAssertLessThan(alpha, 0.1f);
+}
+
+#pragma mark - Accessibility
+
+- (void)testHUDIsAccessibilityModalWhileShown {
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.removeFromSuperViewOnHide = YES;
+    XCTAssertFalse(hud.accessibilityViewIsModal);
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+    XCTAssertTrue(hud.accessibilityViewIsModal, @"VoiceOver should not reach the views under a shown HUD.");
+
+    [hud hideAnimated:NO];
+    XCTAssertFalse(hud.accessibilityViewIsModal);
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+- (void)testHideBeforeGraceTimeLeavesAccessibilityAlone {
+    UIViewController *rootViewController = UIApplication.sharedApplication.windows.firstObject.rootViewController;
+    UIView *rootView = rootViewController.view;
+
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithView:rootView];
+    hud.removeFromSuperViewOnHide = YES;
+    hud.graceTime = 10.;
+    [rootView addSubview:hud];
+    [hud showAnimated:NO];
+    XCTAssertFalse(hud.accessibilityViewIsModal, @"The HUD isn't shown during the grace time.");
+    [hud hideAnimated:NO];
+    XCTAssertFalse(hud.accessibilityViewIsModal);
+    MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+- (void)testProgressIndicatorsReportPercentage {
+    NSString *half = [NSNumberFormatter localizedStringFromNumber:@0.5 numberStyle:NSNumberFormatterPercentStyle];
+    MBRoundProgressView *round = [MBRoundProgressView new];
+    round.progress = 0.5f;
+    MBBarProgressView *bar = [MBBarProgressView new];
+    bar.progress = 0.5f;
+    for (UIView *view in @[round, bar]) {
+        XCTAssertTrue(view.isAccessibilityElement, @"%@", view);
+        XCTAssertTrue(view.accessibilityTraits & UIAccessibilityTraitUpdatesFrequently, @"%@", view);
+        XCTAssertEqualObjects(view.accessibilityValue, half, @"%@", view);
+    }
+}
+
 #pragma mark - MBProgressHUDDelegate
 
 - (void)hudWasHidden:(MBProgressHUD *)hud {
@@ -618,6 +738,19 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
 }
 
 #pragma mark - Helpers
+
+- (UIColor *)colorAtPoint:(CGPoint)point inView:(UIView *)view {
+    unsigned char pixel[4] = {0};
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, colorSpace, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(colorSpace);
+    CGContextTranslateCTM(context, -point.x, -point.y);
+    [view.layer renderInContext:context];
+    CGContextRelease(context);
+    CGFloat alpha = pixel[3] / 255.f;
+    if (alpha == 0.f) return [UIColor colorWithWhite:0.f alpha:0.f];
+    return [UIColor colorWithRed:pixel[0] / 255.f / alpha green:pixel[1] / 255.f / alpha blue:pixel[2] / 255.f / alpha alpha:alpha];
+}
 
 - (nullable UIView *)view:(UIView *)view firstSubviewOfClass:(Class)clazz {
     for (__unsafe_unretained UIView *subview in view.subviews) {

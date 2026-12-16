@@ -249,6 +249,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property (assign, nonatomic) CGSize minSize UI_APPEARANCE_SELECTOR;
 
 /**
+ * The maximum width of the HUD bezel. Longer details text wraps to more lines.
+ * Takes precedence over minSize. Defaults to 0 (no maximum width).
+ */
+@property (assign, nonatomic) CGFloat maxWidth UI_APPEARANCE_SELECTOR;
+
+/**
  * Force the HUD dimensions to be equal if possible.
  */
 @property (assign, nonatomic, getter = isSquare) BOOL square UI_APPEARANCE_SELECTOR;

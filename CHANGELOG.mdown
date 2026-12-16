@@ -1,3 +1,9 @@
+**Version 1.4.0** @ unreleased
+
+- Adds `maxWidth` to limit the bezel width. Longer details text wraps to more lines. (#551)
+- VoiceOver: focus moves to the HUD when it's shown and back to the previously focused element when it hides, views under a shown HUD can't be reached, and the round and bar progress views read their progress as a percentage. Based on #535 by @mathewa6.
+- Fixes `backgroundTintColor` having no effect on the round (pie) progress view. The inside of the circle is now filled with it. (#546)
+
 **Version 1.3.0** @ 15.12.26
 
 - Raises the minimum deployment target to iOS 13.0 and tvOS 13.0 with Xcode 26, and to iOS 15.0 and tvOS 15.0 with Xcode 27 and later. The podspec requires iOS 15.0 and tvOS 15.0. Fixes Carthage and CocoaPods builds on Xcode 27.

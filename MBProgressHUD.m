@@ -15,6 +15,11 @@ static const CGFloat MBDefaultPadding = 4.f;
 static const CGFloat MBDefaultLabelFontSize = 16.f;
 static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 
+/// The progress as a localized percentage, for VoiceOver.
+static NSString *MBProgressAccessibilityValue(float progress) {
+    return [NSNumberFormatter localizedStringFromNumber:@(MAX(0.f, MIN(1.f, progress))) numberStyle:NSNumberFormatterPercentStyle];
+}
+
 
 @interface MBProgressHUD ()
 
@@ -31,6 +36,7 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 @property (nonatomic, weak) NSTimer *minShowTimer;
 @property (nonatomic, weak) NSTimer *hideDelayTimer;
 @property (nonatomic, weak) CADisplayLink *progressObjectDisplayLink;
+@property (nonatomic, weak) id accessibilityFocusBeforeShow;
 
 @end
 
@@ -194,12 +200,37 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     }
 }
 
+#pragma mark - Accessibility
+
+- (void)moveAccessibilityFocusToHUD {
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, self);
+}
+
+- (void)restoreAccessibilityFocus {
+    if (!self.accessibilityViewIsModal) return;
+    self.accessibilityViewIsModal = NO;
+    id element = self.accessibilityFocusBeforeShow;
+    self.accessibilityFocusBeforeShow = nil;
+    // A view that left the screen can't take focus. With nil, VoiceOver picks the first element.
+    if ([element isKindOfClass:[UIView class]] && ((UIView *)element).window == nil) {
+        element = nil;
+    }
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, element);
+}
+
 #pragma mark - Internal show & hide operations
 
 - (void)showUsingAnimation:(BOOL)animated {
     // Cancel any previous animations
     [self.bezelView.layer removeAllAnimations];
     [self.backgroundView.layer removeAllAnimations];
+
+    // Remember what VoiceOver was focused on, so focus can go back there once the HUD hides,
+    // and keep VoiceOver from reaching the views under the HUD while it's shown.
+    if (!self.accessibilityViewIsModal) {
+        self.accessibilityFocusBeforeShow = UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier);
+        self.accessibilityViewIsModal = YES;
+    }
 
     self.showStarted = [NSDate date];
     self.alpha = 1.f;
@@ -218,11 +249,17 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     }];
 
     if (animated) {
-        [self animateIn:YES withType:self.animationType completion:NULL];
+        [self animateIn:YES withType:self.animationType completion:^(BOOL finished) {
+            // Skip this if the HUD started hiding during the animation.
+            if (self.showStarted) {
+                [self moveAccessibilityFocusToHUD];
+            }
+        }];
     } else {
         self.bezelView.transform = CGAffineTransformIdentity;
         self.bezelView.alpha = 1.f;
         self.backgroundView.alpha = 1.f;
+        [self moveAccessibilityFocusToHUD];
     }
 }
 
@@ -284,6 +321,7 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 
     if (self.hasFinished) {
         self.alpha = 0.0f;
+        [self restoreAccessibilityFocus];
         if (self.removeFromSuperViewOnHide) {
             [self removeFromSuperview];
         }
@@ -537,6 +575,15 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
         [bezelConstraints addObjectsFromArray:minSizeConstraints];
     }
 
+    // Maximum bezel width, if set. It wins over the minimum size and the labels' compression
+    // resistance, so multi-line details text wraps instead of widening the bezel.
+    CGFloat maxWidth = self.maxWidth;
+    if (maxWidth > 0.f) {
+        NSLayoutConstraint *maxWidthConstraint = [NSLayoutConstraint constraintWithItem:bezel attribute:NSLayoutAttributeWidth relatedBy:NSLayoutRelationLessThanOrEqual toItem:nil attribute:NSLayoutAttributeNotAnAttribute multiplier:1.f constant:maxWidth];
+        maxWidthConstraint.priority = 999.f;
+        [bezelConstraints addObject:maxWidthConstraint];
+    }
+
     // Square aspect ratio, if set
     if (self.square) {
         NSLayoutConstraint *square = [NSLayoutConstraint constraintWithItem:bezel attribute:NSLayoutAttributeHeight relatedBy:NSLayoutRelationEqual toItem:bezel attribute:NSLayoutAttributeWidth multiplier:1.f constant:0];
@@ -652,6 +699,13 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     }
 }
 
+- (void)setMaxWidth:(CGFloat)maxWidth {
+    if (maxWidth != _maxWidth) {
+        _maxWidth = maxWidth;
+        [self setNeedsUpdateConstraints];
+    }
+}
+
 - (void)setSquare:(BOOL)square {
     if (square != _square) {
         _square = square;
@@ -749,6 +803,20 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
     return CGSizeMake(37.f, 37.f);
 }
 
+#pragma mark - Accessibility
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (UIAccessibilityTraits)accessibilityTraits {
+    return [super accessibilityTraits] | UIAccessibilityTraitUpdatesFrequently;
+}
+
+- (NSString *)accessibilityValue {
+    return MBProgressAccessibilityValue(self.progress);
+}
+
 #pragma mark - Properties
 
 - (void)setProgress:(float)progress {
@@ -808,6 +876,7 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
         CGPoint center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
         [_progressTintColor setStroke];
         [_backgroundTintColor setFill];
+        CGContextFillEllipseInRect(context, circleRect);
         CGContextSetLineWidth(context, lineWidth);
         CGContextStrokeEllipseInRect(context, circleRect);
         // 90 degrees
@@ -854,6 +923,20 @@ static const CGFloat MBDefaultDetailsLabelFontSize = 12.f;
 
 - (CGSize)intrinsicContentSize {
     return CGSizeMake(120.f, 10.f);
+}
+
+#pragma mark - Accessibility
+
+- (BOOL)isAccessibilityElement {
+    return YES;
+}
+
+- (UIAccessibilityTraits)accessibilityTraits {
+    return [super accessibilityTraits] | UIAccessibilityTraitUpdatesFrequently;
+}
+
+- (NSString *)accessibilityValue {
+    return MBProgressAccessibilityValue(self.progress);
 }
 
 #pragma mark - Properties
