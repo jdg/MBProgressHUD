@@ -203,7 +203,14 @@ static NSString *MBProgressAccessibilityValue(float progress) {
 #pragma mark - Accessibility
 
 - (void)moveAccessibilityFocusToHUD {
-    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, self);
+    UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, [self initialAccessibilityElement]);
+}
+
+- (UIView *)initialAccessibilityElement {
+    // The indicator comes first in the HUD, but the text says what is in progress.
+    if (self.label.text.length > 0) return self.label;
+    if (self.detailsLabel.text.length > 0) return self.detailsLabel;
+    return self;
 }
 
 - (void)restoreAccessibilityFocus {

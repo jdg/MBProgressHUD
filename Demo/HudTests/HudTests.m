@@ -38,6 +38,11 @@ MBTestHUDIsHiden(hud, rootView); \
 XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
 } while (0)
 
+@interface MBProgressHUD (Tests)
+- (UIView *)initialAccessibilityElement;
+@end
+
+
 @interface HudTests : XCTestCase <MBProgressHUDDelegate>
 
 @property (nonatomic) XCTestExpectation *hideExpectation;
@@ -697,6 +702,20 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     [hud hideAnimated:NO];
     XCTAssertFalse(hud.accessibilityViewIsModal);
     MBTestHUDIsHidenAndRemoved(hud, rootView);
+}
+
+- (void)testAccessibilityFocusStartsOnText {
+    MBProgressHUD *hud = [[MBProgressHUD alloc] initWithFrame:CGRectMake(0.f, 0.f, 320.f, 480.f)];
+    XCTAssertEqual([hud initialAccessibilityElement], hud, @"Without text VoiceOver picks the first element, the indicator.");
+
+    hud.detailsLabel.text = @"Details";
+    XCTAssertEqual([hud initialAccessibilityElement], hud.detailsLabel);
+
+    hud.label.text = @"Loading...";
+    for (MBProgressHUDMode mode = MBProgressHUDModeIndeterminate; mode <= MBProgressHUDModeText; mode++) {
+        hud.mode = mode;
+        XCTAssertEqual([hud initialAccessibilityElement], hud.label, @"Mode %ld", (long)mode);
+    }
 }
 
 - (void)testHideBeforeGraceTimeLeavesAccessibilityAlone {
