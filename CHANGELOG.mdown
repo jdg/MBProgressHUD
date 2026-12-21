@@ -1,4 +1,4 @@
-**Version 1.4.0** @ unreleased
+**Version 1.4.0** @ 21.12.26
 
 - Adds `maxWidth` to limit the bezel width. Longer details text wraps to more lines. (#551)
 - VoiceOver: focus moves to the HUD when it's shown, starting with its text if it has any, and back to the previously focused element when it hides, views under a shown HUD can't be reached, and the round and bar progress views read their progress as a percentage. Based on #535 by @mathewa6.

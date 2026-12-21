@@ -31,7 +31,7 @@ Swift Package Manager is the recommended way to add MBProgressHUD to your projec
 
 1. In Xcode, select File > Add Package Dependencies… and enter `https://github.com/jdg/MBProgressHUD.git`, or add the following to your `Package.swift`:
 	```swift
-	.package(url: "https://github.com/jdg/MBProgressHUD.git", .upToNextMajor(from: "1.3.0")),
+	.package(url: "https://github.com/jdg/MBProgressHUD.git", .upToNextMajor(from: "1.4.0")),
 	```
 2. Add `MBProgressHUD` to your app target's dependencies, for example:
 	```swift
@@ -45,7 +45,7 @@ Swift Package Manager is the recommended way to add MBProgressHUD to your projec
 
 1. Add a pod entry for MBProgressHUD to your Podfile. To get the current version, point CocoaPods at a release tag:
 	```ruby
-	pod 'MBProgressHUD', :git => 'https://github.com/jdg/MBProgressHUD.git', :tag => '1.3.0'
+	pod 'MBProgressHUD', :git => 'https://github.com/jdg/MBProgressHUD.git', :tag => '1.4.0'
 	```
 	Version 1.2.1 is still available from trunk, and supports older deployment targets:
 	```ruby
@@ -56,7 +56,7 @@ Swift Package Manager is the recommended way to add MBProgressHUD to your projec
 
 ### Carthage
 
-1. Add MBProgressHUD to your Cartfile. e.g., `github "jdg/MBProgressHUD" ~> 1.3`
+1. Add MBProgressHUD to your Cartfile. e.g., `github "jdg/MBProgressHUD" ~> 1.4`
 2. Run `carthage update`
 3. Follow the rest of the [standard Carthage installation instructions](https://github.com/Carthage/Carthage#adding-frameworks-to-an-application) to add MBProgressHUD to your project.
 

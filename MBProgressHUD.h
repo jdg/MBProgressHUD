@@ -1,6 +1,6 @@
 //
 //  MBProgressHUD.h
-//  Version 1.3.0
+//  Version 1.4.0
 //  Created by Matej Bukovinski on 2.4.09.
 //
 
