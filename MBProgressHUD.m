@@ -193,6 +193,15 @@ static NSString *MBProgressAccessibilityValue(float progress) {
 
 #pragma mark - View Hierrarchy
 
+- (void)willMoveToSuperview:(UIView *)newSuperview {
+    [super willMoveToSuperview:newSuperview];
+
+    // If the HUD is removed without going through hide/done, stop CADisplayLink to avoid retaining self.
+    if (newSuperview == nil) {
+        [self setNSProgressDisplayLinkEnabled:NO];
+    }
+}
+
 - (void)didMoveToSuperview {
     // Stay in sync with the superview. The autoresizing mask keeps it that way afterwards.
     if (self.superview) {
