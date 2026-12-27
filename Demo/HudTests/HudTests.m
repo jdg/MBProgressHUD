@@ -272,6 +272,20 @@ XCTAssertNil(hud.superview, @"The HUD should not have a superview."); \
     MBTestHUDIsHidenAndRemoved(hud, rootView);
 }
 
+#pragma mark - NSProgress
+
+- (void)testHUDWithProgressObjectIsReleasedWhenRemovedWithoutHiding {
+    UIView *rootView = [[UIView alloc] initWithFrame:CGRectMake(0.f, 0.f, 320.f, 480.f)];
+    __weak MBProgressHUD *weakHUD;
+    @autoreleasepool {
+        MBProgressHUD *hud = [MBProgressHUD showHUDAddedTo:rootView animated:NO];
+        hud.progressObject = [NSProgress progressWithTotalUnitCount:10];
+        weakHUD = hud;
+        [hud removeFromSuperview];
+    }
+    XCTAssertNil(weakHUD, @"The display link should not keep the removed HUD alive.");
+}
+
 #pragma mark - Reuse
 
 - (void)testNonAnimatedHudReuse {
